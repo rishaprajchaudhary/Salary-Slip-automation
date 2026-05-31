@@ -1,0 +1,4 @@
+Employee ID,Name,Email,Designation,Base Salary,HRA,Allowances,Deductions,Month/Year,Birth Year
+EMP001,John Doe,john.doe@company.com,Software Engineer,60000,18000,12000,5000,May 2026,1995
+EMP002,Jane Smith,jane.smith@company.com,Product Manager,80000,24000,16000,8000,May 2026,1993
+EMP003,Bob Johnson,bob.johnson@company.com,HR Specialist,50000,15000,10000,4000,May 2026,1990

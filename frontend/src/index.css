@@ -1,0 +1,87 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700&display=swap');
+
+@import "tailwindcss";
+
+@layer base {
+  body {
+    @apply bg-slate-950 text-slate-100 antialiased selection:bg-sky-500 selection:text-white;
+    font-family: 'Inter', sans-serif;
+  }
+  
+  h1, h2, h3, h4 {
+    font-family: 'Outfit', sans-serif;
+  }
+}
+
+/* Glassmorphism custom styling utilities */
+.glass-panel {
+  background: rgba(30, 41, 59, 0.45);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.glass-panel-hover {
+  @apply transition-all duration-300;
+}
+
+.glass-panel-hover:hover {
+  background: rgba(30, 41, 59, 0.6);
+  border-color: rgba(2, 132, 199, 0.4);
+  box-shadow: 0 0 25px rgba(2, 132, 199, 0.15);
+}
+
+.glass-input {
+  background: rgba(15, 23, 42, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  @apply transition-all duration-300 focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500;
+}
+
+/* Premium Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  @apply bg-slate-950;
+}
+
+::-webkit-scrollbar-thumb {
+  @apply bg-slate-800 rounded-full hover:bg-slate-700 transition-colors duration-300;
+}
+
+/* Smooth Table skeleton pulsing animation */
+@keyframes pulseGlow {
+  0%, 100% {
+    opacity: 0.6;
+    background-color: rgba(30, 41, 59, 0.5);
+  }
+  50% {
+    opacity: 0.9;
+    background-color: rgba(30, 41, 59, 0.85);
+  }
+}
+
+.skeleton-bar {
+  animation: pulseGlow 1.8s ease-in-out infinite;
+}
+
+/* Glassmorphic Glowing Accents */
+.ambient-glow {
+  position: absolute;
+  width: 500px;
+  height: 500px;
+  border-radius: 50%;
+  filter: blur(140px);
+  pointer-events: none;
+  opacity: 0.15;
+}
+
+.glow-sky {
+  background: radial-gradient(circle, #0284c7 0%, transparent 70%);
+}
+
+.glow-indigo {
+  background: radial-gradient(circle, #4f46e5 0%, transparent 70%);
+}

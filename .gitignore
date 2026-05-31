@@ -1,0 +1,35 @@
+# Python virtual environments
+.venv/
+venv/
+ENV/
+env/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Sensitive Environment Configurations
+.env
+.env.*
+!.env.example
+
+# Local MySQL databases
+mysql_data/
+*.sql
+
+# Media & Generated Payroll Slip PDFs
+media/salary_slips/
+media/
+staticfiles/
+
+# System specific files
+.DS_Store
+Thumbs.db
+
+# Node modules & React compilations (Vite dev)
+frontend/node_modules/
+frontend/dist/
+frontend/.env.local
+frontend/.env.development.local
+frontend/.env.test.local
+frontend/.env.production.local
