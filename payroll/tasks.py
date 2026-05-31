@@ -30,13 +30,26 @@ def process_payroll_record(job_id, record, smtp_password=None):
     """
     job = PayrollJob.objects.get(pk=job_id)
     
-    # Setup dynamic Smart Reply-To routing based on the initiating administrator
+    # Setup dynamic Smart Reply-To routing and trust-building headers based on the initiating administrator
     reply_to = []
+    from_email = settings.DEFAULT_FROM_EMAIL or settings.EMAIL_HOST_USER
+    company_name = "Corporate"
+    hr_manager_name = "HR Department"
+    hr_manager_email = "hr@company.com"
+    
     try:
         if job.user and hasattr(job.user, 'profile'):
             profile = job.user.profile
             if profile.admin_business_email:
                 reply_to = [profile.admin_business_email]
+                hr_manager_email = profile.admin_business_email
+            if profile.company_name:
+                company_name = profile.company_name
+                
+            hr_manager_name = profile.user.get_full_name() or profile.user.username
+            
+            # 1. The Dynamic "From Name" Fix (Visual Trust)
+            from_email = f'"{company_name} Payroll Desk" <{settings.DEFAULT_FROM_EMAIL or settings.EMAIL_HOST_USER}>'
     except Exception as profile_err:
         logger.error("Failed to load admin profile for reply-to header routing: %s", str(profile_err))
     
@@ -132,7 +145,7 @@ def process_payroll_record(job_id, record, smtp_password=None):
         job_item.save()
         
         # 4. Dispatch Email with Attachment
-        # Responsive, beautiful HTML template
+        # 2. In-Mail Identity Proof (Content Trust)
         html_body = f"""
         <!DOCTYPE html>
         <html>
@@ -151,10 +164,10 @@ def process_payroll_record(job_id, record, smtp_password=None):
         <body>
             <div class="container">
                 <div class="header">
-                    <h2>Corporate Payroll System</h2>
+                    <h2>{company_name} Payroll Desk</h2>
                 </div>
                 <div class="greeting">Hello {name},</div>
-                <p>Please find attached your salary statement and payslip for the month of <strong>{month_year}</strong>.</p>
+                <p>Your digital payslip for the month of <strong>{month_year}</strong> has been securely generated and processed.</p>
                 
                 <div class="details">
                     <strong>Payslip Overview:</strong><br/>
@@ -164,16 +177,19 @@ def process_payroll_record(job_id, record, smtp_password=None):
                 </div>
                 
                 <div class="instruction">
-                    <strong>🔒 Password-Protected PDF Attachment:</strong><br/>
+                    <strong>🔒 Security Verification Notice:</strong><br/>
+                    This document was securely dispatched on behalf of your HR Department by <strong>{hr_manager_name}</strong> ({hr_manager_email}).<br/>
+                    If you have any questions regarding your calculations, deductions, or bonuses, please click Reply. Your response will be routed directly to your HR Manager's verified inbox.<br/>
+                    <br/>
+                    <strong>🔑 Password-Protected PDF Attachment:</strong><br/>
                     To open your salary slip PDF, enter your secure password: <strong>[FIRST 4 LETTERS OF YOUR NAME IN UPPERCASE] + [YOUR BIRTH YEAR]</strong>.<br/>
                     <em>Example: If your name is John Doe and you were born in 1995, your password is: <strong>JOHN1995</strong>.</em>
                 </div>
                 
-                <p>If you notice any discrepancies or have questions regarding your compensation statement, please contact the HR and Finance department.</p>
-                
                 <div class="footer">
-                    This is an automated message. Please do not reply directly to this email.<br/>
-                    © {datetime.now().year} Company Payroll Operations. All rights reserved.
+                    This is an automated message. Replies are routed directly to your HR department.<br/>
+                    Powered by PaySafe Automated Delivery Network.<br/>
+                    © {datetime.now().year} {company_name} Payroll Operations. All rights reserved.
                 </div>
             </div>
         </body>
@@ -181,14 +197,22 @@ def process_payroll_record(job_id, record, smtp_password=None):
         """
         
         email_msg = EmailMessage(
-            subject=f"Payslip & Salary Statement - {month_year} - {name}",
+            subject=f"Official Salary Slip - {month_year} - {name}",
             body=html_body,
-            from_email=settings.DEFAULT_FROM_EMAIL or settings.EMAIL_HOST_USER,
+            from_email=from_email,
             to=[email],
             reply_to=reply_to
         )
         email_msg.content_subtype = "html"
-        email_msg.attach_file(pdf_path)
+        
+        # 4. Contextual Dynamic PDF Filename (Max Attachment Trust)
+        clean_employee_name = name.replace(' ', '_')
+        pdf_filename = f"Payslip_{clean_employee_name}_{month_year}.pdf"
+        
+        with open(pdf_path, 'rb') as f:
+            pdf_bytes = f.read()
+            
+        email_msg.attach(pdf_filename, pdf_bytes, "application/pdf")
         email_msg.send()
         
         # Success log
