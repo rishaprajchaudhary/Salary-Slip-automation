@@ -301,9 +301,7 @@ class MultiTenantSMTPSecurityTests(APITransactionTestCase):
         AdminProfile.objects.create(
             user=user,
             company_name='Beta LLC',
-            sender_email='hr@beta.com',
-            smtp_host='smtp.gmail.com',
-            smtp_port=587
+            sender_email='hr@beta.com'
         )
         
         # Authenticate and set cookie
@@ -321,9 +319,7 @@ class MultiTenantSMTPSecurityTests(APITransactionTestCase):
         # 2. Test PUT /api/auth/profile/ (Update settings)
         put_payload = {
             'company_name': 'Omega Group',
-            'sender_email': 'finance@omega.com',
-            'smtp_host': 'smtp.mailgun.org',
-            'smtp_port': '465'
+            'sender_email': 'finance@omega.com'
         }
         put_response = self.client.put(profile_url, put_payload, format='json')
         self.assertEqual(put_response.status_code, status.HTTP_200_OK)
@@ -333,8 +329,6 @@ class MultiTenantSMTPSecurityTests(APITransactionTestCase):
         updated_profile = user.profile
         self.assertEqual(updated_profile.company_name, 'Omega Group')
         self.assertEqual(updated_profile.sender_email, 'finance@omega.com')
-        self.assertEqual(updated_profile.smtp_host, 'smtp.mailgun.org')
-        self.assertEqual(updated_profile.smtp_port, 465)
 
 # Quick mock byte handler
 import io

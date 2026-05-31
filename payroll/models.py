@@ -4,35 +4,42 @@ from django.contrib.auth.models import User
 
 class AdminProfile(models.Model):
     """
-    Stores custom, encrypted SMTP settings for each admin user.
+    Stores custom settings for each admin user under a centralized SMTP system.
     """
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
     company_name = models.CharField(max_length=255, blank=True)
-    sender_email = models.EmailField()
-    smtp_host = models.CharField(max_length=255, default='smtp.gmail.com')
-    smtp_port = models.IntegerField(default=587)
+    admin_business_email = models.EmailField()
     created_at = models.DateTimeField(auto_now_add=True)
+
+    @property
+    def sender_email(self):
+        return self.admin_business_email
+
+    @sender_email.setter
+    def sender_email(self, value):
+        self.admin_business_email = value
 
     def __str__(self):
         return f"Profile for {self.user.username} ({self.company_name})"
 
 class Employee(models.Model):
     """
-    Represents an employee in the system.
+    Represents an employee in the system, linked to their administrator profile.
     """
+    admin = models.ForeignKey(AdminProfile, on_delete=models.CASCADE, null=True, blank=True, related_name='employees')
     employee_id = models.CharField(max_length=100, unique=True, primary_key=True)
     name = models.CharField(max_length=255)
     email = models.EmailField(unique=True)
-    designation = models.CharField(max_length=255)
+    designation = models.CharField(max_length=255, default='Staff')
     birth_year = models.IntegerField(default=1990, help_text="Used for PDF password protection.")
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
         return f"{self.name} ({self.employee_id})"
 
-class Payroll(models.Model):
+class PayrollRecord(models.Model):
     """
-    Represents the monthly salary details of an employee.
+    Represents the monthly salary details of an employee (formerly Payroll).
     """
     employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name='payrolls')
     base_salary = models.DecimalField(max_digits=12, decimal_places=2)
@@ -42,6 +49,7 @@ class Payroll(models.Model):
     net_salary = models.DecimalField(max_digits=12, decimal_places=2)
     month_year = models.CharField(max_length=50, help_text="e.g. May 2026")
     pdf_path = models.CharField(max_length=500, blank=True, null=True, help_text="Path to generated password-protected PDF.")
+    is_processed = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -54,6 +62,9 @@ class Payroll(models.Model):
 
     def __str__(self):
         return f"Payroll {self.month_year} - {self.employee.name}"
+
+# Compatibility Alias
+Payroll = PayrollRecord
 
 class PayrollJob(models.Model):
     """

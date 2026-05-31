@@ -5,11 +5,7 @@ import api from '../api';
 export default function SystemSettings() {
   const [companyName, setCompanyName] = useState('');
   const [senderEmail, setSenderEmail] = useState('');
-  const [smtpHost, setSmtpHost] = useState('');
-  const [smtpPort, setSmtpPort] = useState('');
-  const [smtpPassword, setSmtpPassword] = useState('');
 
-  const [showSmtpPassword, setShowSmtpPassword] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -26,9 +22,7 @@ export default function SystemSettings() {
       const response = await api.get('/auth/profile/');
       const data = response.data;
       setCompanyName(data.company_name || '');
-      setSenderEmail(data.sender_email || '');
-      setSmtpHost(data.smtp_host || '');
-      setSmtpPort(data.smtp_port || '');
+      setSenderEmail(data.sender_email || data.admin_business_email || '');
     } catch (err) {
       console.error(err);
       setError('Failed to fetch admin profile settings.');
@@ -39,8 +33,8 @@ export default function SystemSettings() {
 
   const handleUpdateSettings = async (e) => {
     e.preventDefault();
-    if (!senderEmail || !smtpHost || !smtpPort) {
-      setError('Sender Email, SMTP Host, and SMTP Port are required fields.');
+    if (!senderEmail) {
+      setError('Business Email is a required field.');
       return;
     }
 
@@ -52,13 +46,10 @@ export default function SystemSettings() {
       const payload = {
         company_name: companyName,
         sender_email: senderEmail,
-        smtp_host: smtpHost,
-        smtp_port: parseInt(smtpPort) || 587,
       };
 
       await api.put('/auth/profile/', payload);
-      setSuccess('SMTP Profile settings updated successfully!');
-      setSmtpPassword(''); // Clear passcode input for security
+      setSuccess('Profile settings updated successfully!');
       
       // Re-fetch updated settings to verify
       fetchProfileSettings();
@@ -67,7 +58,7 @@ export default function SystemSettings() {
       if (err.response && err.response.data && err.response.data.error) {
         setError(err.response.data.error);
       } else {
-        setError('Failed to update SMTP configurations.');
+        setError('Failed to update configurations.');
       }
     } finally {
       setSaving(false);
@@ -114,7 +105,7 @@ export default function SystemSettings() {
           <form onSubmit={handleUpdateSettings} className="space-y-5">
             <h3 className="text-base font-bold text-slate-200 border-b border-slate-800 pb-2 flex items-center gap-2">
               <Server className="w-4 h-4 text-sky-400" />
-              Dynamic SMTP & Profile Configurations
+              Corporate Profile Configurations
             </h3>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -130,7 +121,7 @@ export default function SystemSettings() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-[10px] font-semibold text-slate-400 tracking-wider uppercase">Sender Email Address *</label>
+                <label className="text-[10px] font-semibold text-slate-400 tracking-wider uppercase">Business Email Address *</label>
                 <input
                   type="email"
                   value={senderEmail}
@@ -142,35 +133,12 @@ export default function SystemSettings() {
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-4">
-              <div className="col-span-2 space-y-1.5">
-                <label className="text-[10px] font-semibold text-slate-400 tracking-wider uppercase">SMTP Server Host *</label>
-                <input
-                  type="text"
-                  value={smtpHost}
-                  onChange={(e) => setSmtpHost(e.target.value)}
-                  className="w-full glass-input rounded-xl py-2.5 px-4 text-slate-200 text-xs font-mono"
-                  required
-                />
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-[10px] font-semibold text-slate-400 tracking-wider uppercase">SMTP Port *</label>
-                <input
-                  type="text"
-                  value={smtpPort}
-                  onChange={(e) => setSmtpPort(e.target.value)}
-                  className="w-full glass-input rounded-xl py-2.5 px-4 text-slate-200 text-xs font-mono"
-                  required
-                />
-              </div>
-            </div>
-
             <div className="p-4 bg-emerald-500/5 rounded-xl border border-emerald-500/10 flex flex-col gap-1.5 mt-2">
               <span className="text-xs font-bold text-emerald-400 flex items-center gap-1">
-                🔒 Zero-Storage Architecture Active
+                🔒 Centralized Secure Mailer Configured
               </span>
               <p className="text-[10px] text-slate-400 leading-normal">
-                To maximize security, your SMTP passcode is **never stored** in the database. You will be prompted securely for your passcode in-session only when you execute a payroll slip dispatch.
+                Salary slips are dispatched securely from the verified system server. Employee replies will be routed directly to your configured Business Email using smart Reply-To headers.
               </p>
             </div>
 
@@ -202,7 +170,7 @@ export default function SystemSettings() {
           <div className="glass-panel rounded-2xl p-5 border border-slate-800/80">
             <h4 className="text-xs font-bold text-slate-400 uppercase tracking-widest border-b border-slate-800 pb-2 mb-3 flex items-center gap-1.5">
               <Shield className="w-3.5 h-3.5 text-sky-400" />
-              Cryptography Status
+              Security Architecture
             </h4>
             <div className="space-y-3 text-xs text-slate-400">
               <div className="flex items-center justify-between">
@@ -218,7 +186,7 @@ export default function SystemSettings() {
                 <span className="font-mono text-slate-300">3306</span>
               </div>
               <p className="text-[10px] text-slate-500 leading-relaxed mt-2 border-t border-slate-800/60 pt-2">
-                This system runs a stateless, passcode-free database model. No administrative email keys, Yahoo passwords, or Google App passcodes are saved to disk, keeping your inbox 100% immune to leaks.
+                This system runs a centralized sending database model. No administrative email keys, Yahoo passwords, or Google App passcodes are saved to disk or requested in-session, keeping the HR workspace 100% secure.
               </p>
             </div>
           </div>

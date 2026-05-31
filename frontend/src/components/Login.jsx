@@ -15,12 +15,8 @@ export default function Login({ onLoginSuccess }) {
   const [signupEmail, setSignupEmail] = useState('');
   const [companyName, setCompanyName] = useState('');
   const [senderEmail, setSenderEmail] = useState('');
-  const [smtpHost, setSmtpHost] = useState('smtp.gmail.com');
-  const [smtpPort, setSmtpPort] = useState('587');
-  const [smtpPassword, setSmtpPassword] = useState('');
 
   const [showPassword, setShowPassword] = useState(false);
-  const [showSmtpPassword, setShowSmtpPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -76,9 +72,7 @@ export default function Login({ onLoginSuccess }) {
         password: signupPassword,
         email: signupEmail,
         company_name: companyName,
-        sender_email: senderEmail,
-        smtp_host: smtpHost,
-        smtp_port: parseInt(smtpPort) || 587
+        sender_email: senderEmail
       });
 
       if (response.data.token) {
@@ -140,7 +134,7 @@ export default function Login({ onLoginSuccess }) {
                 : 'text-slate-500 hover:text-slate-300'
             }`}
           >
-            Register SMTP Account
+            Register Account
           </button>
         </div>
 
@@ -267,6 +261,26 @@ export default function Login({ onLoginSuccess }) {
                     />
                   </div>
                 </div>
+              </div>
+
+              {/* Column 2: Business Configurations */}
+              <div className="space-y-4">
+                <h3 className="text-sm font-bold text-sky-400 border-b border-slate-800 pb-1.5 uppercase tracking-wider">2. Corporate Profile</h3>
+                
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-semibold text-slate-400 tracking-wider uppercase">Business Email Address *</label>
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                    <input
+                      type="email"
+                      value={senderEmail}
+                      onChange={(e) => setSenderEmail(e.target.value)}
+                      className="w-full glass-input rounded-xl py-2 pl-9 pr-3 text-slate-200 text-xs placeholder:text-slate-700"
+                      placeholder="hr@company.com"
+                      required
+                    />
+                  </div>
+                </div>
 
                 <div className="space-y-1.5">
                   <label className="text-[10px] font-semibold text-slate-400 tracking-wider uppercase">Company Name</label>
@@ -281,53 +295,15 @@ export default function Login({ onLoginSuccess }) {
                     />
                   </div>
                 </div>
-              </div>
 
-              {/* Column 2: SMTP Mailer Configuration */}
-              <div className="space-y-4">
-                <h3 className="text-sm font-bold text-sky-400 border-b border-slate-800 pb-1.5 uppercase tracking-wider">2. SMTP Mailer Profile</h3>
-                
-                <div className="space-y-1.5">
-                  <label className="text-[10px] font-semibold text-slate-400 tracking-wider uppercase">Sender Email Address *</label>
-                  <div className="relative">
-                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-                    <input
-                      type="email"
-                      value={senderEmail}
-                      onChange={(e) => setSenderEmail(e.target.value)}
-                      className="w-full glass-input rounded-xl py-2 pl-9 pr-3 text-slate-200 text-xs placeholder:text-slate-700"
-                      placeholder="hr@company.com"
-                      required
-                    />
-                  </div>
+                <div className="p-4 bg-emerald-500/5 rounded-xl border border-emerald-500/10 flex flex-col gap-1.5 mt-2">
+                  <span className="text-[11px] font-bold text-emerald-400 flex items-center gap-1">
+                    🔒 Centralized Secure Mailer System Active
+                  </span>
+                  <p className="text-[10px] text-slate-400 leading-normal">
+                    Salary slips are dispatched securely from the verified system server. Employee replies will be routed directly to your Business Email using smart Reply-To header routing. No SMTP hosting setup or passcodes required.
+                  </p>
                 </div>
-
-                <div className="grid grid-cols-3 gap-2">
-                  <div className="col-span-2 space-y-1.5">
-                    <label className="text-[10px] font-semibold text-slate-400 tracking-wider uppercase">SMTP Host *</label>
-                    <input
-                      type="text"
-                      value={smtpHost}
-                      onChange={(e) => setSmtpHost(e.target.value)}
-                      className="w-full glass-input rounded-xl py-2 px-3 text-slate-200 text-xs font-mono"
-                      required
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <label className="text-[10px] font-semibold text-slate-400 tracking-wider uppercase">Port *</label>
-                    <input
-                      type="text"
-                      value={smtpPort}
-                      onChange={(e) => setSmtpPort(e.target.value)}
-                      className="w-full glass-input rounded-xl py-2 px-3 text-slate-200 text-xs font-mono"
-                      required
-                    />
-                  </div>
-                </div>
-
-                <p className="text-[10px] text-slate-500 leading-normal mt-4">
-                  🔒 Security Check: Your SMTP App Passcode is never stored on our database. You will be prompted securely for it only when triggering active salary dispatches.
-                </p>
               </div>
             </div>
 

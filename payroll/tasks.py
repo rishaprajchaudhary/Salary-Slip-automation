@@ -30,28 +30,15 @@ def process_payroll_record(job_id, record, smtp_password=None):
     """
     job = PayrollJob.objects.get(pk=job_id)
     
-    # Check if a custom admin profile is configured for dynamic SMTP dispatches
-    connection = None
-    from_email = settings.DEFAULT_FROM_EMAIL
-    
+    # Setup dynamic Smart Reply-To routing based on the initiating administrator
+    reply_to = []
     try:
         if job.user and hasattr(job.user, 'profile'):
             profile = job.user.profile
-            if profile.sender_email:
-                from_email = profile.sender_email
-                
-                # If a temporary passcode is provided in-session, connect dynamically
-                if smtp_password:
-                    connection = get_connection(
-                        backend='django.core.mail.backends.smtp.EmailBackend',
-                        host=profile.smtp_host,
-                        port=profile.smtp_port,
-                        username=profile.sender_email,
-                        password=smtp_password,
-                        use_tls=True
-                    )
+            if profile.admin_business_email:
+                reply_to = [profile.admin_business_email]
     except Exception as profile_err:
-        logger.error("Failed to load custom SMTP profile, falling back to default mailer: %s", str(profile_err))
+        logger.error("Failed to load admin profile for reply-to header routing: %s", str(profile_err))
     
     employee_id = str(record.get('employee_id', '')).strip()
     name = str(record.get('name', '')).strip()
@@ -196,9 +183,9 @@ def process_payroll_record(job_id, record, smtp_password=None):
         email_msg = EmailMessage(
             subject=f"Payslip & Salary Statement - {month_year} - {name}",
             body=html_body,
-            from_email=from_email,
+            from_email=settings.DEFAULT_FROM_EMAIL or settings.EMAIL_HOST_USER,
             to=[email],
-            connection=connection
+            reply_to=reply_to
         )
         email_msg.content_subtype = "html"
         email_msg.attach_file(pdf_path)

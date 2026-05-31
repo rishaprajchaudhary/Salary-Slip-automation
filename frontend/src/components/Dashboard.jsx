@@ -28,10 +28,21 @@ export default function Dashboard({ adminUser, onLogout }) {
   const [records, setRecords] = useState([]);
   const [jobId, setJobId] = useState('');
   
-  // Zero-Storage SMTP states
-  const [showAuthModal, setShowAuthModal] = useState(false);
-  const [tempPasscode, setTempPasscode] = useState('');
-  const [pendingRecords, setPendingRecords] = useState([]);
+  // Centralized SMTP States
+  const [adminBusinessEmail, setAdminBusinessEmail] = useState('');
+
+  // Fetch admin profile details on load to get the admin_business_email for the payload
+  React.useEffect(() => {
+    const fetchAdminProfile = async () => {
+      try {
+        const response = await api.get('/auth/profile/');
+        setAdminBusinessEmail(response.data.admin_business_email || response.data.sender_email || '');
+      } catch (err) {
+        console.error("Failed to load admin profile settings for dynamic payload:", err);
+      }
+    };
+    fetchAdminProfile();
+  }, []);
 
   const handleLogoutClick = async () => {
     try {
@@ -51,26 +62,14 @@ export default function Dashboard({ adminUser, onLogout }) {
     setDashboardState('preview');
   };
 
-  const handleConfirmProcess = (confirmedRecords) => {
-    setPendingRecords(confirmedRecords);
-    setShowAuthModal(true);
-  };
-
-  const handleAuthSubmit = async (e) => {
-    e.preventDefault();
-    if (!tempPasscode) {
-      alert('Please enter your SMTP App Passcode to authorize dispatch.');
-      return;
-    }
-    
-    setShowAuthModal(false);
+  const handleConfirmProcess = async (confirmedRecords) => {
     setDashboardState('loading');
     
     try {
-      // Trigger Execution API 3 (/api/payroll/process/) with in-memory passcode
+      // Trigger Execution API 3 (/api/payroll/process/) with dynamic business email
       const response = await api.post('/payroll/process/', { 
-        records: pendingRecords, 
-        smtp_password: tempPasscode 
+        records: confirmedRecords, 
+        admin_business_email: adminBusinessEmail
       });
       
       setJobId(response.data.job_id);
@@ -79,9 +78,6 @@ export default function Dashboard({ adminUser, onLogout }) {
       console.error(err);
       alert('Failed to trigger payroll execution pipeline. Please verify your connection.');
       setDashboardState('preview');
-    } finally {
-      setTempPasscode('');
-      setPendingRecords([]);
     }
   };
 
@@ -241,68 +237,7 @@ export default function Dashboard({ adminUser, onLogout }) {
           </div>
         </div>
       </main>
-      {/* ZERO-STORAGE SMTP SESSION AUTHENTICATION MODAL */}
-      {showAuthModal && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-50 p-4 animate-fadeIn">
-          <div className="glass-panel w-full max-w-md rounded-2xl shadow-2xl p-6 border border-slate-800/80 relative">
-            <button
-              onClick={() => { setShowAuthModal(false); setPendingRecords([]); setTempPasscode(''); }}
-              className="absolute top-4 right-4 p-1 text-slate-500 hover:text-slate-300 rounded-lg hover:bg-slate-900/60"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <div className="text-center mb-6">
-              <div className="inline-flex items-center justify-center p-3 bg-sky-500/10 border border-sky-500/20 rounded-xl mb-3 text-sky-400">
-                <Shield className="w-6 h-6" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-100 mb-1">Authorize Email Dispatch</h3>
-              <p className="text-xs text-slate-400 leading-normal px-2">
-                Your SMTP App Passcode is processed strictly in-memory and is **never** saved to our database.
-              </p>
-            </div>
-
-            <form onSubmit={handleAuthSubmit} className="space-y-4">
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label className="text-[10px] font-semibold text-slate-400 tracking-wider uppercase">SMTP App Passcode *</label>
-                  <span className="text-[9px] text-sky-400 font-medium">
-                    Get key: <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer" className="hover:underline">Google</a> | <a href="https://login.yahoo.com/account/security" target="_blank" rel="noopener noreferrer" className="hover:underline">Yahoo</a>
-                  </span>
-                </div>
-                <input
-                  type="password"
-                  value={tempPasscode}
-                  onChange={(e) => setTempPasscode(e.target.value)}
-                  className="w-full glass-input rounded-xl py-3 px-4 text-slate-200 text-sm placeholder:text-slate-700 font-mono"
-                  placeholder="Enter 16-character App Password"
-                  autoFocus
-                  required
-                />
-                <p className="text-[10px] text-emerald-400/90 font-medium flex items-center gap-1 mt-1 leading-normal">
-                  🔒 Safety Guarantee: This passcode is processed strictly in-memory and is NOT saved to our database.
-                </p>
-              </div>
-
-              <div className="flex gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => { setShowAuthModal(false); setPendingRecords([]); setTempPasscode(''); }}
-                  className="flex-1 bg-slate-900/60 border border-slate-800 text-slate-400 hover:text-slate-200 py-3 rounded-xl font-bold text-xs uppercase tracking-wider transition-all duration-200"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 bg-sky-600 hover:bg-sky-500 text-white font-bold py-3 rounded-xl text-xs tracking-wider uppercase shadow-[0_0_15px_rgba(2,132,199,0.3)] transition-all duration-200"
-                >
-                  Confirm Dispatch
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {/* Central SMTP dispatch active */}
     </div>
   );
 }

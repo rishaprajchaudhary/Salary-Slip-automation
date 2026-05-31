@@ -14,7 +14,7 @@ from payroll.tasks import start_background_payroll_job
 class AdminSignupView(APIView):
     """
     API 0: The Signup & Setup API (The Creator)
-    Registers a new administrative user and securely encrypts their SMTP parameters.
+    Registers a new administrative user with their basic profile details.
     """
     permission_classes = [AllowAny]
 
@@ -23,14 +23,11 @@ class AdminSignupView(APIView):
         password = request.data.get('password')
         email = request.data.get('email')
         company_name = request.data.get('company_name', '')
-        sender_email = request.data.get('sender_email')
-        smtp_host = request.data.get('smtp_host', 'smtp.gmail.com')
-        smtp_port = request.data.get('smtp_port', 587)
-        smtp_password = request.data.get('smtp_password')
+        sender_email = request.data.get('sender_email') or request.data.get('admin_business_email')
 
         if not username or not password or not email or not sender_email:
             return Response(
-                {"error": "Username, Password, Email, and Sender Email are required."},
+                {"error": "Username, Password, Email, and Business Email are required."},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
@@ -48,9 +45,7 @@ class AdminSignupView(APIView):
             AdminProfile.objects.create(
                 user=user,
                 company_name=company_name,
-                sender_email=sender_email,
-                smtp_host=smtp_host,
-                smtp_port=int(smtp_port)
+                admin_business_email=sender_email
             )
 
             # Generate authentication session token
@@ -81,7 +76,7 @@ class AdminSignupView(APIView):
 class AdminProfileView(APIView):
     """
     API 0.5: Profile Settings View (The Manager)
-    Allows logged-in admins to view or update their custom SMTP configurations.
+    Allows logged-in admins to view or update their business configurations.
     """
     permission_classes = [IsAuthenticated]
 
@@ -92,9 +87,10 @@ class AdminProfileView(APIView):
         
         return Response({
             "company_name": profile.company_name,
-            "sender_email": profile.sender_email,
-            "smtp_host": profile.smtp_host,
-            "smtp_port": profile.smtp_port,
+            "sender_email": profile.admin_business_email,
+            "admin_business_email": profile.admin_business_email,
+            "smtp_host": "smtp.gmail.com", # Compatibility placeholder
+            "smtp_port": 587,              # Compatibility placeholder
             "has_password": False
         }, status=status.HTTP_200_OK)
 
@@ -104,21 +100,16 @@ class AdminProfileView(APIView):
             return Response({"error": "Admin profile not found."}, status=status.HTTP_404_NOT_FOUND)
 
         company_name = request.data.get('company_name')
-        sender_email = request.data.get('sender_email')
-        smtp_host = request.data.get('smtp_host')
-        smtp_port = request.data.get('smtp_port')
+        sender_email = request.data.get('sender_email') or request.data.get('admin_business_email')
 
         if not sender_email:
-            return Response({"error": "Sender email is required."}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"error": "Business email is required."}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
             profile.company_name = company_name if company_name is not None else profile.company_name
-            profile.sender_email = sender_email
-            profile.smtp_host = smtp_host if smtp_host else profile.smtp_host
-            profile.smtp_port = int(smtp_port) if smtp_port else profile.smtp_port
-            
+            profile.admin_business_email = sender_email
             profile.save()
-            return Response({"detail": "SMTP Profile updated successfully."}, status=status.HTTP_200_OK)
+            return Response({"detail": "Profile updated successfully."}, status=status.HTTP_200_OK)
         except Exception as e:
             return Response({"error": f"Failed to update profile: {str(e)}"}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -305,7 +296,6 @@ class PayrollProcessView(APIView):
     
     def post(self, request):
         payroll_records = request.data.get('records')
-        smtp_password = request.data.get('smtp_password')
         
         if not payroll_records or not isinstance(payroll_records, list):
             return Response(
@@ -327,8 +317,8 @@ class PayrollProcessView(APIView):
             user=request.user
         )
         
-        # Schedule the heavy PDF & Email generation worker in a separate background thread with the temporary passcode
-        start_background_payroll_job(job.job_id, payroll_records, smtp_password=smtp_password)
+        # Schedule the background processing job using the central system SMTP connection
+        start_background_payroll_job(job.job_id, payroll_records)
         
         return Response({
             "status": "processing",
