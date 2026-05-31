@@ -11,7 +11,6 @@ class AdminProfile(models.Model):
     sender_email = models.EmailField()
     smtp_host = models.CharField(max_length=255, default='smtp.gmail.com')
     smtp_port = models.IntegerField(default=587)
-    encrypted_smtp_password = models.TextField(help_text="AES-256 encrypted SMTP password/app key.")
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

@@ -258,10 +258,10 @@ class PayrollAPITests(APITransactionTestCase):
 
 class MultiTenantSMTPSecurityTests(APITransactionTestCase):
     """
-    Tests secure user registration (API 0), SMTP password encryption, 
-    custom SMTP settings retrieval, and profile updates (API 0.5).
+    Tests secure user registration (API 0), profile settings retrieval,
+    and profile updates (API 0.5) under the Zero-Storage SMTP architecture.
     """
-    def test_admin_signup_and_encryption_success(self):
+    def test_admin_signup_without_password_success(self):
         signup_url = reverse('admin-signup')
         payload = {
             'username': 'smtp_admin',
@@ -270,8 +270,7 @@ class MultiTenantSMTPSecurityTests(APITransactionTestCase):
             'company_name': 'Acme Corp',
             'sender_email': 'hr@acmecorp.com',
             'smtp_host': 'smtp.gmail.com',
-            'smtp_port': 587,
-            'smtp_password': 'supersecretkey123'
+            'smtp_port': 587
         }
         
         response = self.client.post(signup_url, payload, format='json')
@@ -284,12 +283,8 @@ class MultiTenantSMTPSecurityTests(APITransactionTestCase):
         self.assertEqual(profile.company_name, 'Acme Corp')
         self.assertEqual(profile.sender_email, 'hr@acmecorp.com')
         
-        # Verify SMTP Password is encrypted securely (not stored as plaintext in DB)
-        self.assertNotEqual(profile.encrypted_smtp_password, 'supersecretkey123')
-        
-        # Verify AES decryption successfully recovers SMTP password
-        decrypted = decrypt_text(profile.encrypted_smtp_password)
-        self.assertEqual(decrypted, 'supersecretkey123')
+        # Verify no password columns exist on the model
+        self.assertFalse(hasattr(profile, 'encrypted_smtp_password'))
 
     def test_signup_missing_fields_fails(self):
         signup_url = reverse('admin-signup')
@@ -307,7 +302,8 @@ class MultiTenantSMTPSecurityTests(APITransactionTestCase):
             user=user,
             company_name='Beta LLC',
             sender_email='hr@beta.com',
-            encrypted_smtp_password=encrypt_text('oldpass123')
+            smtp_host='smtp.gmail.com',
+            smtp_port=587
         )
         
         # Authenticate and set cookie
@@ -320,29 +316,25 @@ class MultiTenantSMTPSecurityTests(APITransactionTestCase):
         self.assertEqual(get_response.status_code, status.HTTP_200_OK)
         self.assertEqual(get_response.data['company_name'], 'Beta LLC')
         self.assertEqual(get_response.data['sender_email'], 'hr@beta.com')
-        self.assertTrue(get_response.data['has_password'])
+        self.assertFalse(get_response.data['has_password'])
         
         # 2. Test PUT /api/auth/profile/ (Update settings)
         put_payload = {
             'company_name': 'Omega Group',
             'sender_email': 'finance@omega.com',
             'smtp_host': 'smtp.mailgun.org',
-            'smtp_port': '465',
-            'smtp_password': 'newsecretkey987'
+            'smtp_port': '465'
         }
         put_response = self.client.put(profile_url, put_payload, format='json')
         self.assertEqual(put_response.status_code, status.HTTP_200_OK)
         
-        # Verify updates persist and password is encrypted
+        # Verify updates persist
         user.refresh_from_db()
         updated_profile = user.profile
         self.assertEqual(updated_profile.company_name, 'Omega Group')
         self.assertEqual(updated_profile.sender_email, 'finance@omega.com')
         self.assertEqual(updated_profile.smtp_host, 'smtp.mailgun.org')
         self.assertEqual(updated_profile.smtp_port, 465)
-        
-        decrypted_new_pass = decrypt_text(updated_profile.encrypted_smtp_password)
-        self.assertEqual(decrypted_new_pass, 'newsecretkey987')
 
 # Quick mock byte handler
 import io

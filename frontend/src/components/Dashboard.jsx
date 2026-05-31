@@ -27,6 +27,11 @@ export default function Dashboard({ adminUser, onLogout }) {
   const [dashboardState, setDashboardState] = useState('upload'); // upload | loading | preview | processing
   const [records, setRecords] = useState([]);
   const [jobId, setJobId] = useState('');
+  
+  // Zero-Storage SMTP states
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [tempPasscode, setTempPasscode] = useState('');
+  const [pendingRecords, setPendingRecords] = useState([]);
 
   const handleLogoutClick = async () => {
     try {
@@ -46,18 +51,37 @@ export default function Dashboard({ adminUser, onLogout }) {
     setDashboardState('preview');
   };
 
-  const handleConfirmProcess = async (confirmedRecords) => {
+  const handleConfirmProcess = (confirmedRecords) => {
+    setPendingRecords(confirmedRecords);
+    setShowAuthModal(true);
+  };
+
+  const handleAuthSubmit = async (e) => {
+    e.preventDefault();
+    if (!tempPasscode) {
+      alert('Please enter your SMTP App Passcode to authorize dispatch.');
+      return;
+    }
+    
+    setShowAuthModal(false);
     setDashboardState('loading');
+    
     try {
-      // Trigger Execution API 3 (/api/payroll/process/)
-      const response = await api.post('/payroll/process/', { records: confirmedRecords });
+      // Trigger Execution API 3 (/api/payroll/process/) with in-memory passcode
+      const response = await api.post('/payroll/process/', { 
+        records: pendingRecords, 
+        smtp_password: tempPasscode 
+      });
       
       setJobId(response.data.job_id);
       setDashboardState('processing');
     } catch (err) {
       console.error(err);
-      alert('Failed to trigger payroll execution pipeline.');
+      alert('Failed to trigger payroll execution pipeline. Please verify your connection.');
       setDashboardState('preview');
+    } finally {
+      setTempPasscode('');
+      setPendingRecords([]);
     }
   };
 
@@ -217,6 +241,60 @@ export default function Dashboard({ adminUser, onLogout }) {
           </div>
         </div>
       </main>
+      {/* ZERO-STORAGE SMTP SESSION AUTHENTICATION MODAL */}
+      {showAuthModal && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-50 p-4 animate-fadeIn">
+          <div className="glass-panel w-full max-w-md rounded-2xl shadow-2xl p-6 border border-slate-800/80 relative">
+            <button
+              onClick={() => { setShowAuthModal(false); setPendingRecords([]); setTempPasscode(''); }}
+              className="absolute top-4 right-4 p-1 text-slate-500 hover:text-slate-300 rounded-lg hover:bg-slate-900/60"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="text-center mb-6">
+              <div className="inline-flex items-center justify-center p-3 bg-sky-500/10 border border-sky-500/20 rounded-xl mb-3 text-sky-400">
+                <Shield className="w-6 h-6" />
+              </div>
+              <h3 className="text-lg font-bold text-slate-100 mb-1">Authorize Email Dispatch</h3>
+              <p className="text-xs text-slate-400 leading-normal px-2">
+                Your SMTP App Passcode is processed strictly in-memory and is **never** saved to our database.
+              </p>
+            </div>
+
+            <form onSubmit={handleAuthSubmit} className="space-y-4">
+              <div className="space-y-1.5">
+                <label className="text-[10px] font-semibold text-slate-400 tracking-wider uppercase">SMTP App Passcode *</label>
+                <input
+                  type="password"
+                  value={tempPasscode}
+                  onChange={(e) => setTempPasscode(e.target.value)}
+                  className="w-full glass-input rounded-xl py-3 px-4 text-slate-200 text-sm placeholder:text-slate-700 font-mono"
+                  placeholder="Enter Yahoo, Gmail, or Outlook passcode"
+                  autoFocus
+                  required
+                />
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => { setShowAuthModal(false); setPendingRecords([]); setTempPasscode(''); }}
+                  className="flex-1 bg-slate-900/60 border border-slate-800 text-slate-400 hover:text-slate-200 py-3 rounded-xl font-bold text-xs uppercase tracking-wider transition-all duration-200"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 bg-sky-600 hover:bg-sky-500 text-white font-bold py-3 rounded-xl text-xs tracking-wider uppercase shadow-[0_0_15px_rgba(2,132,199,0.3)] transition-all duration-200"
+                >
+                  Confirm Dispatch
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

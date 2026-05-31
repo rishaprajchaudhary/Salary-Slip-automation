@@ -61,7 +61,7 @@ export default function Login({ onLoginSuccess }) {
 
   const handleSignupSubmit = async (e) => {
     e.preventDefault();
-    if (!signupUsername || !signupPassword || !signupEmail || !senderEmail || !smtpPassword) {
+    if (!signupUsername || !signupPassword || !signupEmail || !senderEmail) {
       setError('Please fill in all required setup fields.');
       return;
     }
@@ -78,8 +78,7 @@ export default function Login({ onLoginSuccess }) {
         company_name: companyName,
         sender_email: senderEmail,
         smtp_host: smtpHost,
-        smtp_port: parseInt(smtpPort) || 587,
-        smtp_password: smtpPassword
+        smtp_port: parseInt(smtpPort) || 587
       });
 
       if (response.data.token) {
@@ -326,38 +325,8 @@ export default function Login({ onLoginSuccess }) {
                   </div>
                 </div>
 
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <label className="text-[10px] font-semibold text-slate-400 tracking-wider uppercase">Google App Passcode *</label>
-                    <span 
-                      className="text-[9px] font-semibold text-sky-400 cursor-pointer flex items-center gap-0.5"
-                      title="Google Account -> Security -> App Passwords"
-                    >
-                      <HelpCircle className="w-3 h-3" /> App Key Info
-                    </span>
-                  </div>
-                  <div className="relative">
-                    <Server className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-                    <input
-                      type={showSmtpPassword ? 'text' : 'password'}
-                      value={smtpPassword}
-                      onChange={(e) => setSmtpPassword(e.target.value)}
-                      className="w-full glass-input rounded-xl py-2 pl-9 pr-9 text-slate-200 text-xs font-mono"
-                      placeholder="16-character google app key"
-                      required
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowSmtpPassword(!showSmtpPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-slate-300"
-                    >
-                      {showSmtpPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                    </button>
-                  </div>
-                </div>
-
-                <p className="text-[9px] text-slate-500 leading-normal">
-                  * Note: Real Gmail accounts require a secure **16-digit Google App Password** instead of your regular password.
+                <p className="text-[10px] text-slate-500 leading-normal mt-4">
+                  🔒 Security Check: Your SMTP App Passcode is never stored on our database. You will be prompted securely for it only when triggering active salary dispatches.
                 </p>
               </div>
             </div>

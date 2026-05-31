@@ -56,10 +56,6 @@ export default function SystemSettings() {
         smtp_port: parseInt(smtpPort) || 587,
       };
 
-      if (smtpPassword) {
-        payload.smtp_password = smtpPassword;
-      }
-
       await api.put('/auth/profile/', payload);
       setSuccess('SMTP Profile settings updated successfully!');
       setSmtpPassword(''); // Clear passcode input for security
@@ -169,28 +165,12 @@ export default function SystemSettings() {
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <label className="text-[10px] font-semibold text-slate-400 tracking-wider uppercase">
-                Google App Password / SMTP Password
-              </label>
-              <div className="relative">
-                <input
-                  type={showSmtpPassword ? 'text' : 'password'}
-                  value={smtpPassword}
-                  onChange={(e) => setSmtpPassword(e.target.value)}
-                  className="w-full glass-input rounded-xl py-2.5 pl-4 pr-10 text-slate-200 text-xs font-mono"
-                  placeholder="•••••••••••••••• (Leave blank to keep current password)"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowSmtpPassword(!showSmtpPassword)}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-slate-300"
-                >
-                  {showSmtpPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-              <p className="text-[9px] text-slate-500 mt-1">
-                For Gmail SMTP configurations, ensure you paste a generated **16-digit Google App Password**.
+            <div className="p-4 bg-emerald-500/5 rounded-xl border border-emerald-500/10 flex flex-col gap-1.5 mt-2">
+              <span className="text-xs font-bold text-emerald-400 flex items-center gap-1">
+                🔒 Zero-Storage Architecture Active
+              </span>
+              <p className="text-[10px] text-slate-400 leading-normal">
+                To maximize security, your SMTP passcode is **never stored** in the database. You will be prompted securely for your passcode in-session only when you execute a payroll slip dispatch.
               </p>
             </div>
 
@@ -238,7 +218,7 @@ export default function SystemSettings() {
                 <span className="font-mono text-slate-300">3306</span>
               </div>
               <p className="text-[10px] text-slate-500 leading-relaxed mt-2 border-t border-slate-800/60 pt-2">
-                All password keys are encrypted securely before saving to MySQL using a derived salt from the server's private secret configuration.
+                This system runs a stateless, passcode-free database model. No administrative email keys, Yahoo passwords, or Google App passcodes are saved to disk, keeping your inbox 100% immune to leaks.
               </p>
             </div>
           </div>

@@ -28,9 +28,9 @@ class AdminSignupView(APIView):
         smtp_port = request.data.get('smtp_port', 587)
         smtp_password = request.data.get('smtp_password')
 
-        if not username or not password or not email or not sender_email or not smtp_password:
+        if not username or not password or not email or not sender_email:
             return Response(
-                {"error": "Username, Password, Email, Sender Email, and SMTP Password are required."},
+                {"error": "Username, Password, Email, and Sender Email are required."},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
@@ -44,17 +44,13 @@ class AdminSignupView(APIView):
             # Create django user
             user = User.objects.create_user(username=username, password=password, email=email)
             
-            # Encrypt SMTP password securely using AES-256
-            encrypted_password = encrypt_text(smtp_password)
-            
             # Instantiate AdminProfile
             AdminProfile.objects.create(
                 user=user,
                 company_name=company_name,
                 sender_email=sender_email,
                 smtp_host=smtp_host,
-                smtp_port=int(smtp_port),
-                encrypted_smtp_password=encrypted_password
+                smtp_port=int(smtp_port)
             )
 
             # Generate authentication session token
@@ -99,7 +95,7 @@ class AdminProfileView(APIView):
             "sender_email": profile.sender_email,
             "smtp_host": profile.smtp_host,
             "smtp_port": profile.smtp_port,
-            "has_password": bool(profile.encrypted_smtp_password)
+            "has_password": False
         }, status=status.HTTP_200_OK)
 
     def put(self, request):
@@ -111,7 +107,6 @@ class AdminProfileView(APIView):
         sender_email = request.data.get('sender_email')
         smtp_host = request.data.get('smtp_host')
         smtp_port = request.data.get('smtp_port')
-        smtp_password = request.data.get('smtp_password')
 
         if not sender_email:
             return Response({"error": "Sender email is required."}, status=status.HTTP_400_BAD_REQUEST)
@@ -122,9 +117,6 @@ class AdminProfileView(APIView):
             profile.smtp_host = smtp_host if smtp_host else profile.smtp_host
             profile.smtp_port = int(smtp_port) if smtp_port else profile.smtp_port
             
-            if smtp_password:
-                profile.encrypted_smtp_password = encrypt_text(smtp_password)
-                
             profile.save()
             return Response({"detail": "SMTP Profile updated successfully."}, status=status.HTTP_200_OK)
         except Exception as e:
@@ -313,6 +305,7 @@ class PayrollProcessView(APIView):
     
     def post(self, request):
         payroll_records = request.data.get('records')
+        smtp_password = request.data.get('smtp_password')
         
         if not payroll_records or not isinstance(payroll_records, list):
             return Response(
@@ -334,8 +327,8 @@ class PayrollProcessView(APIView):
             user=request.user
         )
         
-        # Schedule the heavy PDF & Email generation worker in a separate background thread
-        start_background_payroll_job(job.job_id, payroll_records)
+        # Schedule the heavy PDF & Email generation worker in a separate background thread with the temporary passcode
+        start_background_payroll_job(job.job_id, payroll_records, smtp_password=smtp_password)
         
         return Response({
             "status": "processing",

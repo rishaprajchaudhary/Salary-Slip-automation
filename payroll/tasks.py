@@ -19,7 +19,7 @@ def slugify_filename(text: str) -> str:
     """Helper to convert names/months into safe filesystem names."""
     return re.sub(r'[^a-zA-Z0-9_-]', '_', text)
 
-def process_payroll_record(job_id, record):
+def process_payroll_record(job_id, record, smtp_password=None):
     """
     Processes a single employee payroll record:
     1. Upserts the Employee details.
@@ -39,18 +39,17 @@ def process_payroll_record(job_id, record):
             profile = job.user.profile
             if profile.sender_email:
                 from_email = profile.sender_email
-                # Decrypt SMTP Password securely using AES-256
-                decrypted_password = decrypt_text(profile.encrypted_smtp_password)
                 
-                # Dynamically construct secure SMTP Connection
-                connection = get_connection(
-                    backend='django.core.mail.backends.smtp.EmailBackend',
-                    host=profile.smtp_host,
-                    port=profile.smtp_port,
-                    username=profile.sender_email,
-                    password=decrypted_password,
-                    use_tls=True
-                )
+                # If a temporary passcode is provided in-session, connect dynamically
+                if smtp_password:
+                    connection = get_connection(
+                        backend='django.core.mail.backends.smtp.EmailBackend',
+                        host=profile.smtp_host,
+                        port=profile.smtp_port,
+                        username=profile.sender_email,
+                        password=smtp_password,
+                        use_tls=True
+                    )
     except Exception as profile_err:
         logger.error("Failed to load custom SMTP profile, falling back to default mailer: %s", str(profile_err))
     
@@ -226,7 +225,7 @@ def process_payroll_record(job_id, record):
             processed_records=models.F('processed_records') + 1
         )
 
-def run_payroll_job(job_id, payroll_data_list):
+def run_payroll_job(job_id, payroll_data_list, smtp_password=None):
     """
     Executes the overall job execution flow inside a background thread.
     Updates the main PayrollJob status at start and completion.
@@ -238,7 +237,7 @@ def run_payroll_job(job_id, payroll_data_list):
         
         # Iterate over records and run them
         for record in payroll_data_list:
-            process_payroll_record(job_id, record)
+            process_payroll_record(job_id, record, smtp_password=smtp_password)
             
         # Re-fetch final statistics
         job.refresh_from_db()
@@ -257,9 +256,9 @@ def run_payroll_job(job_id, payroll_data_list):
         except Exception:
             pass
 
-def start_background_payroll_job(job_id, payroll_data_list):
+def start_background_payroll_job(job_id, payroll_data_list, smtp_password=None):
     """
     Schedules the job execution as a background thread task.
     Returns immediately, leaving workers in the ThreadPool to do the processing.
     """
-    executor.submit(run_payroll_job, job_id, payroll_data_list)
+    executor.submit(run_payroll_job, job_id, payroll_data_list, smtp_password=smtp_password)
