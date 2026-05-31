@@ -264,16 +264,24 @@ export default function Dashboard({ adminUser, onLogout }) {
 
             <form onSubmit={handleAuthSubmit} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-[10px] font-semibold text-slate-400 tracking-wider uppercase">SMTP App Passcode *</label>
+                <div className="flex items-center justify-between">
+                  <label className="text-[10px] font-semibold text-slate-400 tracking-wider uppercase">SMTP App Passcode *</label>
+                  <span className="text-[9px] text-sky-400 font-medium">
+                    Get key: <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer" className="hover:underline">Google</a> | <a href="https://login.yahoo.com/account/security" target="_blank" rel="noopener noreferrer" className="hover:underline">Yahoo</a>
+                  </span>
+                </div>
                 <input
                   type="password"
                   value={tempPasscode}
                   onChange={(e) => setTempPasscode(e.target.value)}
                   className="w-full glass-input rounded-xl py-3 px-4 text-slate-200 text-sm placeholder:text-slate-700 font-mono"
-                  placeholder="Enter Yahoo, Gmail, or Outlook passcode"
+                  placeholder="Enter 16-character App Password"
                   autoFocus
                   required
                 />
+                <p className="text-[10px] text-emerald-400/90 font-medium flex items-center gap-1 mt-1 leading-normal">
+                  🔒 Safety Guarantee: This passcode is processed strictly in-memory and is NOT saved to our database.
+                </p>
               </div>
 
               <div className="flex gap-3 pt-2">
