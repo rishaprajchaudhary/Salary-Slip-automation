@@ -1,6 +1,7 @@
 # Employee Salary Slip Automation System (Task 1 Backend)
 
-A highly secure, high-performance administrative backend pipeline built with **Python & Django** for automating employee salary slip distribution. The system parses uploaded payroll files (CSV/Excel), computes net salaries, generates beautifully-designed structured salary slips as **password-protected PDFs**, and dispatches them directly to employees via SMTP with secure authentication layers.
+A highly secure, high-performance administrative backend pipeline built with **Python & Django** for automating employee salary slip distribution. The system parses uploaded payroll files (CSV/Excel), computes net salaries, generates beautifully-designed structured salary slips as **password-protected PDFs**, and dispatches them directly to employees via **SendGrid's HTTP API (for Render compatibility)** or **Gmail SMTP (for local fallback)** with secure authentication layers.
+
 
 ---
 
@@ -113,7 +114,11 @@ Duplicate the `.env.example` file and name it `.env` in the root workspace folde
 cp .env.example .env
 ```
 
-Open the `.env` file and input your local MySQL connection credentials and SMTP settings:
+Open the `.env` file and input your local MySQL connection credentials and email configuration. 
+
+The backend supports **Dual-Mode Email Dispatch**:
+1. **Production Mode (SendGrid HTTP API)**: Used when `SENDGRID_API_KEY` is provided. Bypasses Render's outbound SMTP blocks by communicating over secure HTTPS (port 443).
+2. **Local Fallback Mode (Gmail SMTP)**: Used when `SENDGRID_API_KEY` is omitted, falling back to traditional SMTP.
 
 ```ini
 # Django settings
@@ -127,14 +132,17 @@ DB_PASSWORD=your_mysql_password
 DB_HOST=127.0.0.1
 DB_PORT=3306
 
-# SMTP Configuration (Default: console testing; override with your credentials)
-EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend
-EMAIL_HOST=smtp.gmail.com
-EMAIL_PORT=587
-EMAIL_USE_TLS=True
-EMAIL_HOST_USER=your_corporate_email@gmail.com
-EMAIL_HOST_PASSWORD=your_gmail_app_password
-DEFAULT_FROM_EMAIL=payroll@company.com
+# --- Production Mode: SendGrid HTTP API (Bypasses Render SMTP Blocks) ---
+SENDGRID_API_KEY=your_sendgrid_api_key_here
+DEFAULT_FROM_EMAIL=payroll.system.dispatch123@gmail.com
+
+# --- Local Fallback Mode: SMTP Configuration (Comment out if using SendGrid) ---
+# EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+# EMAIL_HOST=smtp.gmail.com
+# EMAIL_PORT=587
+# EMAIL_USE_TLS=True
+# EMAIL_HOST_USER=your_corporate_email@gmail.com
+# EMAIL_HOST_PASSWORD=your_gmail_app_password
 ```
 
 ### 5. Apply Migrations & Create Administrator
