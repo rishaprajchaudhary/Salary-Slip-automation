@@ -8,3 +8,5 @@ cryptography
 pyjwt
 mysqlclient
 gunicorn
+django-cors-headers
+
