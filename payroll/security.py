@@ -64,3 +64,21 @@ def generate_user_token(user_id: int, username: str, expiry_minutes: int = 30) -
         'exp': now + timedelta(minutes=expiry_minutes)
     }
     return encrypt_token(payload)
+
+def encrypt_text(plain_text: str) -> str:
+    """
+    Encrypts any plain text (e.g., SMTP password) using AES-256 Fernet symmetric cryptography.
+    """
+    if not plain_text:
+        return ""
+    fernet = get_fernet()
+    return fernet.encrypt(plain_text.encode('utf-8')).decode('utf-8')
+
+def decrypt_text(encrypted_text: str) -> str:
+    """
+    Decrypts an AES-256 encrypted text using Fernet.
+    """
+    if not encrypted_text:
+        return ""
+    fernet = get_fernet()
+    return fernet.decrypt(encrypted_text.encode('utf-8')).decode('utf-8')

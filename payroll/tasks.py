@@ -5,9 +5,10 @@ from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor
 from django.conf import settings
 from django.db import models
-from django.core.mail import EmailMessage
+from django.core.mail import EmailMessage, get_connection
 from payroll.models import Employee, Payroll, PayrollJob, PayrollJobItem
 from payroll.pdf_engine import generate_payroll_pdf
+from payroll.security import decrypt_text
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +29,30 @@ def process_payroll_record(job_id, record):
     5. Dispatches an HTML email with the PDF attached.
     """
     job = PayrollJob.objects.get(pk=job_id)
+    
+    # Check if a custom admin profile is configured for dynamic SMTP dispatches
+    connection = None
+    from_email = settings.DEFAULT_FROM_EMAIL
+    
+    try:
+        if job.user and hasattr(job.user, 'profile'):
+            profile = job.user.profile
+            if profile.sender_email:
+                from_email = profile.sender_email
+                # Decrypt SMTP Password securely using AES-256
+                decrypted_password = decrypt_text(profile.encrypted_smtp_password)
+                
+                # Dynamically construct secure SMTP Connection
+                connection = get_connection(
+                    backend='django.core.mail.backends.smtp.EmailBackend',
+                    host=profile.smtp_host,
+                    port=profile.smtp_port,
+                    username=profile.sender_email,
+                    password=decrypted_password,
+                    use_tls=True
+                )
+    except Exception as profile_err:
+        logger.error("Failed to load custom SMTP profile, falling back to default mailer: %s", str(profile_err))
     
     employee_id = str(record.get('employee_id', '')).strip()
     name = str(record.get('name', '')).strip()
@@ -172,8 +197,9 @@ def process_payroll_record(job_id, record):
         email_msg = EmailMessage(
             subject=f"Payslip & Salary Statement - {month_year} - {name}",
             body=html_body,
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            to=[email]
+            from_email=from_email,
+            to=[email],
+            connection=connection
         )
         email_msg.content_subtype = "html"
         email_msg.attach_file(pdf_path)

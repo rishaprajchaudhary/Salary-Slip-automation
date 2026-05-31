@@ -1,5 +1,7 @@
 from django.urls import path
 from payroll.views import (
+    AdminSignupView,
+    AdminProfileView,
     AdminLoginView,
     PayrollUploadPreviewView,
     PayrollProcessView,
@@ -9,6 +11,12 @@ from payroll.views import (
 )
 
 urlpatterns = [
+    # API 0: Administrative Signup (The Creator)
+    path('auth/signup/', AdminSignupView.as_view(), name='admin-signup'),
+    
+    # API 0.5: Profile Settings (The Manager)
+    path('auth/profile/', AdminProfileView.as_view(), name='admin-profile'),
+
     # API 1: Administrative Login (The Gatekeeper)
     path('auth/login/', AdminLoginView.as_view(), name='admin-login'),
     

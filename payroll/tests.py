@@ -12,9 +12,9 @@ from rest_framework import status
 from rest_framework.test import APITransactionTestCase
 from pypdf import PdfReader
 
-from payroll.security import encrypt_token, decrypt_token, generate_user_token
+from payroll.security import encrypt_token, decrypt_token, generate_user_token, encrypt_text, decrypt_text
 from payroll.auth import AESEncryptedCookieAuthentication
-from payroll.models import Employee, Payroll, PayrollJob, PayrollJobItem
+from payroll.models import Employee, Payroll, PayrollJob, PayrollJobItem, AdminProfile
 from payroll.pdf_engine import generate_payroll_pdf, number_to_words
 from payroll.tasks import process_payroll_record, start_background_payroll_job
 
@@ -255,6 +255,94 @@ class PayrollAPITests(APITransactionTestCase):
             os.remove(pdf_full_path)
         except Exception:
             pass
+
+class MultiTenantSMTPSecurityTests(APITransactionTestCase):
+    """
+    Tests secure user registration (API 0), SMTP password encryption, 
+    custom SMTP settings retrieval, and profile updates (API 0.5).
+    """
+    def test_admin_signup_and_encryption_success(self):
+        signup_url = reverse('admin-signup')
+        payload = {
+            'username': 'smtp_admin',
+            'password': 'securepassword123',
+            'email': 'smtp_admin@example.com',
+            'company_name': 'Acme Corp',
+            'sender_email': 'hr@acmecorp.com',
+            'smtp_host': 'smtp.gmail.com',
+            'smtp_port': 587,
+            'smtp_password': 'supersecretkey123'
+        }
+        
+        response = self.client.post(signup_url, payload, format='json')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data['user'], 'smtp_admin')
+        
+        # Verify database structures
+        user = User.objects.get(username='smtp_admin')
+        profile = user.profile
+        self.assertEqual(profile.company_name, 'Acme Corp')
+        self.assertEqual(profile.sender_email, 'hr@acmecorp.com')
+        
+        # Verify SMTP Password is encrypted securely (not stored as plaintext in DB)
+        self.assertNotEqual(profile.encrypted_smtp_password, 'supersecretkey123')
+        
+        # Verify AES decryption successfully recovers SMTP password
+        decrypted = decrypt_text(profile.encrypted_smtp_password)
+        self.assertEqual(decrypted, 'supersecretkey123')
+
+    def test_signup_missing_fields_fails(self):
+        signup_url = reverse('admin-signup')
+        payload = {
+            'username': 'incomplete_admin',
+            'password': 'somepassword'
+        }
+        response = self.client.post(signup_url, payload, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_get_and_put_profile_settings(self):
+        # Create standard user and profile
+        user = User.objects.create_user(username='profile_admin', password='pass123', email='profile@example.com')
+        AdminProfile.objects.create(
+            user=user,
+            company_name='Beta LLC',
+            sender_email='hr@beta.com',
+            encrypted_smtp_password=encrypt_text('oldpass123')
+        )
+        
+        # Authenticate and set cookie
+        token = generate_user_token(user.id, user.username)
+        self.client.cookies['session_token'] = token
+        
+        # 1. Test GET /api/auth/profile/
+        profile_url = reverse('admin-profile')
+        get_response = self.client.get(profile_url)
+        self.assertEqual(get_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(get_response.data['company_name'], 'Beta LLC')
+        self.assertEqual(get_response.data['sender_email'], 'hr@beta.com')
+        self.assertTrue(get_response.data['has_password'])
+        
+        # 2. Test PUT /api/auth/profile/ (Update settings)
+        put_payload = {
+            'company_name': 'Omega Group',
+            'sender_email': 'finance@omega.com',
+            'smtp_host': 'smtp.mailgun.org',
+            'smtp_port': '465',
+            'smtp_password': 'newsecretkey987'
+        }
+        put_response = self.client.put(profile_url, put_payload, format='json')
+        self.assertEqual(put_response.status_code, status.HTTP_200_OK)
+        
+        # Verify updates persist and password is encrypted
+        user.refresh_from_db()
+        updated_profile = user.profile
+        self.assertEqual(updated_profile.company_name, 'Omega Group')
+        self.assertEqual(updated_profile.sender_email, 'finance@omega.com')
+        self.assertEqual(updated_profile.smtp_host, 'smtp.mailgun.org')
+        self.assertEqual(updated_profile.smtp_port, 465)
+        
+        decrypted_new_pass = decrypt_text(updated_profile.encrypted_smtp_password)
+        self.assertEqual(decrypted_new_pass, 'newsecretkey987')
 
 # Quick mock byte handler
 import io

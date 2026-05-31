@@ -1,5 +1,21 @@
 import uuid
 from django.db import models
+from django.contrib.auth.models import User
+
+class AdminProfile(models.Model):
+    """
+    Stores custom, encrypted SMTP settings for each admin user.
+    """
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
+    company_name = models.CharField(max_length=255, blank=True)
+    sender_email = models.EmailField()
+    smtp_host = models.CharField(max_length=255, default='smtp.gmail.com')
+    smtp_port = models.IntegerField(default=587)
+    encrypted_smtp_password = models.TextField(help_text="AES-256 encrypted SMTP password/app key.")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Profile for {self.user.username} ({self.company_name})"
 
 class Employee(models.Model):
     """
@@ -52,6 +68,7 @@ class PayrollJob(models.Model):
     ]
     
     job_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, blank=True, null=True, related_name='payroll_jobs')
     status = models.CharField(max_length=50, choices=STATUS_CHOICES, default='PENDING')
     total_records = models.IntegerField(default=0)
     processed_records = models.IntegerField(default=0)

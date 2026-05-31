@@ -16,6 +16,7 @@ import PreviewTable from './PreviewTable';
 import ProgressPanel from './ProgressPanel';
 import EmployeeDirectory from './EmployeeDirectory';
 import PayrollHistory from './PayrollHistory';
+import SystemSettings from './SystemSettings';
 import api from '../api';
 
 export default function Dashboard({ adminUser, onLogout }) {
@@ -105,29 +106,7 @@ export default function Dashboard({ adminUser, onLogout }) {
       case 'history':
         return <PayrollHistory />;
       case 'settings':
-        return (
-          <div className="glass-panel rounded-2xl p-8 max-w-2xl">
-            <h3 className="text-xl font-bold text-slate-100 mb-4">System Settings</h3>
-            <div className="space-y-4 text-sm text-slate-400">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                <span>MySQL Server Port</span>
-                <span className="font-mono text-slate-200">3306</span>
-              </div>
-              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                <span>SMTP Server Host</span>
-                <span className="font-mono text-slate-200">smtp.gmail.com</span>
-              </div>
-              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                <span>Encryption Algorithm</span>
-                <span className="font-semibold text-sky-400">AES-256 (Fernet)</span>
-              </div>
-              <div className="flex items-center justify-between pb-3">
-                <span>System Health</span>
-                <span className="text-emerald-400 font-semibold uppercase tracking-wider">ONLINE</span>
-              </div>
-            </div>
-          </div>
-        );
+        return <SystemSettings />;
       case 'dashboard':
       default:
         return renderDashboardMain();

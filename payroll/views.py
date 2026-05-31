@@ -6,9 +6,129 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
-from payroll.security import generate_user_token
-from payroll.models import PayrollJob, PayrollJobItem
+from django.contrib.auth.models import User
+from payroll.security import generate_user_token, encrypt_text, decrypt_text
+from payroll.models import AdminProfile, PayrollJob, PayrollJobItem
 from payroll.tasks import start_background_payroll_job
+
+class AdminSignupView(APIView):
+    """
+    API 0: The Signup & Setup API (The Creator)
+    Registers a new administrative user and securely encrypts their SMTP parameters.
+    """
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        username = request.data.get('username')
+        password = request.data.get('password')
+        email = request.data.get('email')
+        company_name = request.data.get('company_name', '')
+        sender_email = request.data.get('sender_email')
+        smtp_host = request.data.get('smtp_host', 'smtp.gmail.com')
+        smtp_port = request.data.get('smtp_port', 587)
+        smtp_password = request.data.get('smtp_password')
+
+        if not username or not password or not email or not sender_email or not smtp_password:
+            return Response(
+                {"error": "Username, Password, Email, Sender Email, and SMTP Password are required."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if User.objects.filter(username=username).exists():
+            return Response(
+                {"error": "Username already exists."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            # Create django user
+            user = User.objects.create_user(username=username, password=password, email=email)
+            
+            # Encrypt SMTP password securely using AES-256
+            encrypted_password = encrypt_text(smtp_password)
+            
+            # Instantiate AdminProfile
+            AdminProfile.objects.create(
+                user=user,
+                company_name=company_name,
+                sender_email=sender_email,
+                smtp_host=smtp_host,
+                smtp_port=int(smtp_port),
+                encrypted_smtp_password=encrypted_password
+            )
+
+            # Generate authentication session token
+            token = generate_user_token(user.id, user.username)
+
+            response = Response({
+                "detail": "Signup completed successfully. Profile established.",
+                "user": user.username,
+                "token": token
+            }, status=status.HTTP_201_CREATED)
+
+            response.set_cookie(
+                'session_token',
+                token,
+                httponly=True,
+                secure=False,
+                samesite='Lax',
+                max_age=1800
+            )
+            return response
+
+        except Exception as e:
+            return Response(
+                {"error": f"Registration failed: {str(e)}"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+class AdminProfileView(APIView):
+    """
+    API 0.5: Profile Settings View (The Manager)
+    Allows logged-in admins to view or update their custom SMTP configurations.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        profile = getattr(request.user, 'profile', None)
+        if not profile:
+            return Response({"error": "Admin profile not found."}, status=status.HTTP_404_NOT_FOUND)
+        
+        return Response({
+            "company_name": profile.company_name,
+            "sender_email": profile.sender_email,
+            "smtp_host": profile.smtp_host,
+            "smtp_port": profile.smtp_port,
+            "has_password": bool(profile.encrypted_smtp_password)
+        }, status=status.HTTP_200_OK)
+
+    def put(self, request):
+        profile = getattr(request.user, 'profile', None)
+        if not profile:
+            return Response({"error": "Admin profile not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        company_name = request.data.get('company_name')
+        sender_email = request.data.get('sender_email')
+        smtp_host = request.data.get('smtp_host')
+        smtp_port = request.data.get('smtp_port')
+        smtp_password = request.data.get('smtp_password')
+
+        if not sender_email:
+            return Response({"error": "Sender email is required."}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            profile.company_name = company_name if company_name is not None else profile.company_name
+            profile.sender_email = sender_email
+            profile.smtp_host = smtp_host if smtp_host else profile.smtp_host
+            profile.smtp_port = int(smtp_port) if smtp_port else profile.smtp_port
+            
+            if smtp_password:
+                profile.encrypted_smtp_password = encrypt_text(smtp_password)
+                
+            profile.save()
+            return Response({"detail": "SMTP Profile updated successfully."}, status=status.HTTP_200_OK)
+        except Exception as e:
+            return Response({"error": f"Failed to update profile: {str(e)}"}, status=status.HTTP_400_BAD_REQUEST)
 
 class AdminLoginView(APIView):
     """
@@ -210,7 +330,8 @@ class PayrollProcessView(APIView):
         # Create persistent Job tracking metadata record
         job = PayrollJob.objects.create(
             status='PENDING',
-            total_records=total_records
+            total_records=total_records,
+            user=request.user
         )
         
         # Schedule the heavy PDF & Email generation worker in a separate background thread
