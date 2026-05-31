@@ -136,7 +136,7 @@ export default function SystemSettings() {
                   value={senderEmail}
                   onChange={(e) => setSenderEmail(e.target.value)}
                   className="w-full glass-input rounded-xl py-2.5 px-4 text-slate-200 text-xs placeholder:text-slate-600"
-                  placeholder="olson.myles123@gmail.com"
+                  placeholder="hr@company.com"
                   required
                 />
               </div>

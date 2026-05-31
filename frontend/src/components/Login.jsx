@@ -296,7 +296,7 @@ export default function Login({ onLoginSuccess }) {
                       value={senderEmail}
                       onChange={(e) => setSenderEmail(e.target.value)}
                       className="w-full glass-input rounded-xl py-2 pl-9 pr-3 text-slate-200 text-xs placeholder:text-slate-700"
-                      placeholder="olson.myles123@gmail.com"
+                      placeholder="hr@company.com"
                       required
                     />
                   </div>
