@@ -17,7 +17,7 @@ sequenceDiagram
     participant Server as Django API Server
     participant DB as MySQL Database
     participant Worker as Background Task Worker
-    participant SMTP as SMTP Mail Server
+    participant Dispatcher as Dispatch Service (SendGrid HTTP API / Gmail SMTP)
     participant Employee as Employee Inbox
 
     Admin->>Client: Input Credentials (Username, Password)
@@ -44,9 +44,10 @@ sequenceDiagram
     Note over Worker: Runs concurrently in background
     Worker->>DB: Upserts Employee & Payroll records
     Note over Worker: Generates gorgeous ReportLab PDF<br/>Encrypts PDF via PyPDF with password:<br/>[First 4 letters of Name] + [Birth Year]
-    Worker->>SMTP: Dispatches custom HTML email with PDF attached
-    SMTP-->>Employee: Receives locked salary slip payslip
+    Worker->>Dispatcher: Dispatches custom HTML email with PDF attached (via SendGrid HTTPS API / SMTP)
+    Dispatcher-->>Employee: Receives locked salary slip payslip
 ```
+
 
 ### Key Security Implementations:
 1. **Double-Layer Authentication Shield**:
