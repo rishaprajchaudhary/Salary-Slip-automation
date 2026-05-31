@@ -1,0 +1,10 @@
+django
+djangorestframework
+pandas
+openpyxl
+reportlab
+pypdf
+cryptography
+pyjwt
+mysqlclient
+gunicorn
