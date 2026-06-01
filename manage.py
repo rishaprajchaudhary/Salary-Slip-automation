@@ -1,4 +1,8 @@
 #!/usr/bin/env python
+# Copyright (C) 2024 Rishap Raj Chaudhary
+# This software is licensed under GPL v3.0
+# See LICENSE file for details.
+
 """Django's command-line utility for administrative tasks."""
 import os
 import sys

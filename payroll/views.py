@@ -1,3 +1,7 @@
+# Copyright (C) 2024 Rishap Raj Chaudhary
+# This software is licensed under GPL v3.0
+# See LICENSE file for details.
+
 import io
 import pandas as pd
 from django.contrib.auth import authenticate
