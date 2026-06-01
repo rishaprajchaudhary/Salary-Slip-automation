@@ -50,17 +50,37 @@ sequenceDiagram
 
 
 ### Key Security Implementations:
+
 1. **Double-Layer Authentication Shield**:
    - Standard JWT tokens are Base64 encoded and readable by anyone who intercepts them. 
    - This backend **encrypts the signed JWT string using AES-256 (Fernet)** with the server's private secret key. The token is entirely opaque and illegible.
    - The encrypted token is stored inside an **`HttpOnly`**, **`Secure`**, and **`SameSite=Lax`** cookie. This prevents XSS script-based token theft, isolates token access from JavaScript, and defends against CSRF attacks.
+
 2. **Password-Protected Payslips**:
    - Generated PDFs are protected using robust **PDF 128-bit AES encryption** (via `pypdf`).
-   - The password is dynamically constructed as: **`[FIRST 4 LETTERS OF NAME IN UPPERCASE] + [BIRTH YEAR]`** (e.g., Jane Doe born in 1993 translates to `JANE1993`).
-3. **Non-Blocking Asynchronous Workers**:
-   - Heavy tasks (PDF compiling and SMTP mail sending) run concurrently using a database-backed state machine and a Python `ThreadPoolExecutor`.
-   - The UI never blocks or freezes, returning an immediate `202 Accepted` response with a tracking `job_id`.
-   - Operations are resilient: if a single record fails (e.g. invalid email address), the worker registers the error in `PayrollJobItem` and continues processing the rest of the batch.
+   - The password is dynamically constructed as: **`[FIRST 4 LETTERS OF NAME IN UPPERCASE] + [BIRTH YEAR]`** (e.g., Jane Doe born in 1993 translates to `JANE1993`), securing data at rest.
+
+3. **Multi-Channel Email Dispatch with SendGrid HTTP API**:
+   - Traditional SMTP on Port 587 is blocked by default on modern cloud platforms (like Render Free Tier) to prevent spam abuse.
+   - We utilize **SendGrid's HTTP Web API over secure HTTPS (Port 443)** for production dispatches, successfully bypassing outbound firewall limitations while maintaining fully encrypted TLS mail transmission.
+
+4. **4-Layer Email Trust Model (Phishing Prevention)**:
+   - To build absolute employee trust and prevent salary notifications from looking like phishing scams:
+     1. *Dynamic Visual Branding*: The "From" header is formatted dynamically based on the HR manager's organization (e.g., `"Acme Corp Payroll Desk" <payroll.system.dispatch123@gmail.com>`).
+     2. *In-Mail Identity Proof*: The HTML email body features a secure verification banner containing the HR Manager's full name and verified company email address.
+     3. *Smart Reply-To Routing*: When an employee hits "Reply", the email client automatically routes the message directly back to the verified personal inbox of their specific HR Administrator instead of the centralized system sender.
+     4. *Contextual PDF Naming*: Attachments are named clearly and professionally (e.g., `Payslip_John_Doe_May_2026.pdf`) rather than generic system hashes.
+
+5. **SQL Injection (SQLi) Protection**:
+   - All dataset parsing and writing utilizes **Django ORM's parameterized query engine**. Spreadsheet values parsed by Pandas are passed safely as variables into the upsert system, completely neutralizing raw SQL injection exploits.
+
+6. **Non-Blocking Asynchronous Workers & High-Capacity File Ingestion**:
+   - Standard upload pipelines block the web server, leading to HTTP request timeouts (e.g. Render's 30-second gateway timeout) when parsing large sheets with hundreds or thousands of rows.
+   - We eliminate this by instantly parsing raw files via high-speed **Pandas dataframes**, saving a `PENDING` job, and returning a non-blocking `202 Accepted` response to the client within milliseconds.
+   - The actual PDF compilation (via ReportLab), password locking (via PyPDF), and email dispatches (via SendGrid HTTP API) are offloaded to an asynchronous **Python `ThreadPoolExecutor` worker queue**.
+   - The UI remains completely responsive, streaming live progress logs from the database, while the worker gracefully recovers and logs failures at the individual row level (`PayrollJobItem`) without halting the entire run.
+
+
 
 ---
 
